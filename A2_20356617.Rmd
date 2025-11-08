@@ -1,0 +1,154 @@
+---
+title: "Assignment_2"
+output: html_document
+date: "2025-09-09"
+---
+
+https://github.com/KadenKowalys/BIOL432_Assignment2.git
+
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+library(dplyr)
+library(ggplot2)
+library(tidyverse)
+```
+
+# 1 Importing Data
+```{r}
+Data<- read.csv("BirdBehaviour.csv")
+```
+
+
+# 2 Inspecting Data 
+
+```{r}
+str(Data)
+```
+```{r}
+colSums(is.na(Data))
+```
+```{r}
+Groom<- Data %>%
+  select(starts_with("Groom"))
+head(Groom)
+```
+```{r}
+Data<- Data %>%
+  mutate(across((ID), as.numeric))
+summary(Data)
+str(Data)
+Behav<- Data %>% select(-(1:2))
+str(Behav)
+cor(Behav, use = "pairwise.complete.obs")
+round(cor(Behav, use = "pairwise.complete.obs")^2, 3)
+Bird_imp<- bind_cols(Data %>% select(1:2))
+```
+
+```{r}
+Data %>%
+  pivot_longer(all_of(behav_cols), names_to = "behaviour", values_to = "minutes") %>%
+  ggplot(aes(x = behaviour, y = minutes)) +
+  geom_boxplot()
+```
+
+# 3 Multi panel figure
+
+```{r}
+species_col<- names(Data)[1]
+Data %>%
+  pivot_longer(cols = -c(Species, ID), names_to = "Behaviour", values_to = "Minutes") %>%
+  ggplot(aes(x = Species, y = Minutes, fill = Species)) +
+  geom_boxplot(outlier.alpha = 0.6) +
+  facet_wrap(~ Behaviour, scales = "free_y") +
+  theme(legend.position = "none",
+        axis.text.x = element_text(angle = 30, hjust = 1)) +
+  labs(x = "Species", y = "Minutes",
+       title = "Grooming behaviours by species")
+```
+
+# 4 correltation coefficient between each pair of behaviours
+
+```{r}
+cor_mat<- cor(Behav, use = "pairwise.complete.obs")
+round(cor_mat, 2)
+```
+
+# 5 Explaining interpretation of figures and correlations
+
+
+Part II: PCA
+
+# 1. 
+```{r}
+Behav<- Data %>% select(-Species, -ID)
+Behav_scaled<- scale(Behav)
+head(Behav_scaled)
+```
+# 2. Run PCA with princomp()
+# 3. cor = F
+```{r}
+DataPCA<- princomp(Behav_scaled, cor = FALSE)
+summary(DataPCA)
+```
+
+set cor = FALSE because we already scaled the behavioural variables. with scaling, the variance are comparable, so the covariance matrix is appropriate. If we hadn't scaled the variables, we would use cor = TRUE to standardize them before PCA
+
+# 4. Structure of the PCA object
+```{r}
+str(DataPCA)
+```
+```{r}
+names(DataPCA)
+```
+
+# 5. Seven named slices
+
+sdev: standard deviations of each component 
+loadings: the eigenvectors
+center: the means of variables that are used for centering
+scale: the scaling applied to the variables 
+n.obs: the number of observations used in the pca
+scores: the principal component vectors 
+call: original function call
+
+# part 3
+
+# 1. combine PC vectors with original dataset
+
+```{r}
+Bird_withPCs<- cbind(Data, DataPCA$scores)
+head(Bird_withPCs)
+```
+
+# 2. Create biveriate plots
+
+PC1 vs PC2
+```{r}
+ggplot(Bird_withPCs, aes(x = Comp.1, y = Comp.2, colour = Species)) + geom_point(size = 2) + theme_minimal() +
+  labs(title = "PC1 vs PC2 by Species")
+```
+
+PC3 vs PC4
+```{r}
+ggplot(Bird_withPCs, aes(x = Comp.3, y = Comp.4, colour = Species)) + geom_point(size = 2) +
+  theme_minimal() +
+  labs(title = "PC3 vs PC4 by Species")
+```
+# 3. Show eigenvectors 
+
+```{r}
+DataPCA$loadings
+```
+
+# 5. Interpretation of the "best" figure
+PC1 vs PC2 plot provides clearest separation among the six species. Sturnus vulgaris forms a distinct cluster at the lower end of PC2, showing it invests time in behaviours that differ strongly from other species. Passer domesticus and Erithacus rebecula overlap but cluster higher on PC2, while Cardeuelis carduelis and Parus major spread more along PC1, reflecting variation in the trade-offs between grooming activities. Turdus merula separates slightly on PC2 as well.
+
+
+# 6. Which biplot is "best" and why
+
+the PC1 vs PC2 plot is the best choice. These 2 components explain greatest proportion of total variance and clearly separate species into distinct behavioural clusters while PC3 vs PC4 explain less variance and shows weaker separation. 
+
